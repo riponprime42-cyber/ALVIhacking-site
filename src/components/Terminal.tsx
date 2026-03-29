@@ -5,9 +5,11 @@ import { Terminal as TerminalIcon, X, ChevronRight } from 'lucide-react';
 interface TerminalProps {
   onClose: () => void;
   gameName: string;
+  uid?: string;
+  skin?: string;
 }
 
-export function Terminal({ onClose, gameName }: TerminalProps) {
+export function Terminal({ onClose, gameName, uid, skin }: TerminalProps) {
   const [lines, setLines] = useState<string[]>(['Initializing kernel...', 'Establishing secure connection to game servers...', 'Bypassing anti-cheat protocols...']);
   const [isComplete, setIsComplete] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -15,6 +17,8 @@ export function Terminal({ onClose, gameName }: TerminalProps) {
   useEffect(() => {
     const sequence = [
       `Target: ${gameName}`,
+      uid ? `Player UID: ${uid}` : 'Scanning for nearby players...',
+      skin ? `Selected Payload: ${skin}` : 'Injecting default optimization patches...',
       'Scanning for vulnerabilities...',
       'Buffer overflow detected at 0x7FFD23A1',
       'Injecting payload...',
@@ -22,7 +26,9 @@ export function Terminal({ onClose, gameName }: TerminalProps) {
       'Decrypting game data...',
       'Accessing local storage...',
       'Modifying configuration files...',
-      'Applying optimization patches...',
+      skin ? `Applying skin/bundle: ${skin}` : 'Applying optimization patches...',
+      'Syncing with game mail server...',
+      skin ? `Item queued for delivery to in-game mail box...` : 'Optimization complete.',
       'Cleaning up traces...',
       'Process completed successfully.',
       'System ready.'
@@ -95,14 +101,19 @@ export function Terminal({ onClose, gameName }: TerminalProps) {
             Encryption: AES-256-GCM | Protocol: WebSocket Secure
           </div>
           {isComplete && (
-            <motion.button
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              onClick={onClose}
-              className="px-4 py-1 bg-neon-green text-black font-bold text-xs uppercase tracking-tighter hover:bg-white transition-colors"
-            >
-              Close Session
-            </motion.button>
+            <div className="flex items-center gap-4">
+              <span className="text-xs text-cyber-blue animate-pulse font-mono uppercase tracking-tighter">
+                Check in-game mail box for delivery!
+              </span>
+              <motion.button
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                onClick={onClose}
+                className="px-4 py-1 bg-neon-green text-black font-bold text-xs uppercase tracking-tighter hover:bg-white transition-colors"
+              >
+                Close Session
+              </motion.button>
+            </div>
           )}
         </div>
       </div>

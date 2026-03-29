@@ -1,0 +1,100 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid}
+// Fields:
+//   - uid: string (required) - The unique ID of the user.
+//   - displayName: string (optional) - The display name of the user.
+//   - email: string (required) - The email of the user.
+//   - photoURL: string (optional) - The photo URL of the user.
+//   - role: string (required) - The role of the user (user/admin).
+//
+// Collection: feedback
+// Document ID: {feedbackId}
+// Fields:
+//   - uid: string (required) - The ID of the user who submitted the feedback.
+//   - userName: string (optional) - The name of the user.
+//   - message: string (required, size < 1000) - The feedback message.
+//   - rating: number (optional, 1-5) - The rating given by the user.
+//   - createdAt: timestamp (required) - The time the feedback was submitted.
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "riponprime42@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      function isValidUser(data) {
+        return hasOnlyAllowedFields(['uid', 'displayName', 'email', 'photoURL', 'role']) &&
+               data.uid is string && data.uid == userId &&
+               data.email is string && isValidEmail(data.email) &&
+               (data.displayName == null || (data.displayName is string && data.displayName.size() < 100)) &&
+               (data.photoURL == null || (data.photoURL is string && data.photoURL.size() < 500)) &&
+               data.role in ['user', 'admin'];
+      }
+
+      allow read: if isAuthenticated();
+      
+      allow create: if isAuthenticated() && 
+                      isValidUser(request.resource.data) && 
+                      (isOwner(userId) && request.resource.data.role == 'user' || isAdmin());
+                      
+      allow update: if isAuthenticated() && 
+                      isValidUser(request.resource.data) && 
+                      ((isOwner(userId) && request.resource.data.role == resource.data.role) || isAdmin());
+    }
+
+    match /feedback/{feedbackId} {
+      function isValidFeedback(data) {
+        return hasOnlyAllowedFields(['uid', 'userName', 'message', 'rating', 'createdAt']) &&
+               data.uid is string && data.uid == request.auth.uid &&
+               data.message is string && data.message.size() > 0 && data.message.size() < 1000 &&
+               (data.userName == null || (data.userName is string && data.userName.size() < 100)) &&
+               (data.rating == null || (data.rating is number && data.rating >= 1 && data.rating <= 5)) &&
+               data.createdAt is timestamp;
+      }
+
+      allow read: if isAdmin();
+      allow create: if isAuthenticated() && isValidFeedback(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}
